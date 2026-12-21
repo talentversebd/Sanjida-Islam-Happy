@@ -125,6 +125,24 @@ function read(){
   }));
   return d;
 }
+
+let ORIG={};
+const GROUPS={name:["name"],role:["role"],photo:["photo"],tagline:["tagline"],about:["about"],cv:["cv"],stats:["stats"],tvbd:["tvRole","tvDept","tvDesc"],experience:["experience"],education:["education"],projects:["projects"],skills:["skills"],achievements:["achievements"],gallery:["gallery"],testimonials:["testimonials"],contact:["email","phone","whatsapp","facebook","linkedin","instagram","youtube","x"],layout:[]};
+const lockedKeys=()=>Array.isArray(ORIG.locked)?ORIG.locked:[];
+function applyLocks(){
+  const L=lockedKeys();
+  Object.entries(GROUPS).forEach(([k,ids])=>{
+    if(!L.includes(k))return;
+    ids.forEach(i=>{const e=$(i);e.disabled=true;e.style.opacity=.5;const lb=document.querySelector('label[for="'+i+'"]');if(lb&&!lb.dataset.l){lb.dataset.l=1;lb.textContent="🔒 "+lb.textContent}});
+  });
+  if(L.includes("layout")){const b=$("layout");b.style.pointerEvents="none";b.style.opacity=.5}
+  if(L.length)say("🔒 চিহ্নিত অংশগুলো মূল অ্যাডমিন লক করেছেন — সেগুলো বদলানো যাবে না।");
+}
+function mergeSave(r){
+  const L=lockedKeys(),out=Object.assign({},ORIG);
+  Object.keys(r).forEach(k=>{if(!L.includes(k))out[k]=r[k]});
+  return out;
+}
 try{
   const {firebaseConfig,MEMBER_ID,SDK}=await import("./firebase-config.js");
   const [{initializeApp},au,fs]=await Promise.all(["app","auth","firestore"].map(n=>import(SDK+"firebase-"+n+".js")));
@@ -138,7 +156,7 @@ try{
   $("out").onclick=()=>au.signOut(auth);
   $("f").onsubmit=async e=>{
     e.preventDefault();$("save").disabled=true;say("Save হচ্ছে...");
-    try{await fs.setDoc(ref,read());say("✅ Save হয়েছে।")}
+    try{await fs.setDoc(ref,mergeSave(read()));say("✅ Save হয়েছে।")}
     catch(err){say("❌ Save হয়নি: "+err.code)}
     $("save").disabled=false;scrollTo(0,0);
   };
@@ -147,7 +165,7 @@ try{
     if(!user){say("Admin অ্যাকাউন্ট দিয়ে লগইন করুন।");return}
     try{
       const s=await fs.getDoc(ref);
-      fill(s.exists()?s.data():M);$("f").hidden=false;say("তথ্য বদলে Save চাপুন।");
+      ORIG=s.exists()?s.data():{};fill(s.exists()?s.data():M);applyLocks();$("f").hidden=false;say("তথ্য বদলে Save চাপুন।");
     }catch(err){say("তথ্য লোড হয়নি: "+err.code+" (পেজ রিফ্রেশ করুন)")}
   });
 }catch(err){say("Firebase লোড হয়নি। ইন্টারনেট সংযোগ দেখে রিফ্রেশ করুন।");console.error(err)}
